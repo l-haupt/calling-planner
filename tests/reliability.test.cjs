@@ -180,6 +180,77 @@ const parseCallings = lift('parseCallings', [
   assert.equal(rows[0].name, 'Smith, Jane', 'its name is read');
 }
 
+// ------------------------------------------------- the four-step lifecycle
+// considering -> decided -> assigned -> done. Rev 19 made this the only path:
+// adding a name never jumps straight to a decision, and never swaps anyone out.
+
+const cands = vm.runInNewContext('(' + (src.match(/const cands=([^;]+);/))[1] + ')');
+const lifecycle = {};
+for (const n of ['considering','isOpen','relPending','callPending','relBy','callBy','pending']) {
+  const m = src.match(new RegExp(`const ${n}=([^;]+);`));
+  assert(m, `${n} found`);
+  lifecycle[n] = vm.runInNewContext(`const cands=${(src.match(/const cands=([^;]+);/))[1]};(${m[1]})`);
+}
+const phase = vm.runInNewContext(
+  `const cands=${(src.match(/const cands=([^;]+);/))[1]};` +
+  `const changed=${(src.match(/const changed=([^;]+);/))[1]};` +
+  `const considering=${(src.match(/const considering=([^;]+);/))[1]};` +
+  `const relPending=${(src.match(/const relPending=([^;]+);/))[1]};` +
+  `const callPending=${(src.match(/const callPending=([^;]+);/))[1]};` +
+  `const relBy=${(src.match(/const relBy=([^;]+);/))[1]};` +
+  `const callBy=${(src.match(/const callBy=([^;]+);/))[1]};` +
+  (src.match(/(?:^|\n)(function phase\([\s\S]*?\n\})/m))[1] + '\nphase');
+
+const call = o => Object.assign(
+  { id:'c1', orgId:'o1', title:'Teacher', since:'', current:null, proposed:null, cands:[], relBy:null, callBy:null }, o);
+
+assert.equal(phase(call({})), 'done', 'an untouched open calling has nothing pending');
+assert.equal(phase(call({ cands:['m1'] })), 'considering', 'one name on the list is still only considering');
+assert.equal(phase(call({ cands:['m1','m2'] })), 'considering', 'so are several');
+assert.equal(phase(call({ proposed:'m1' })), 'decided', 'a decision with nobody to extend it is decided');
+assert.equal(phase(call({ proposed:'m1', callBy:'m9' })), 'assigned', 'naming who extends it moves it on');
+assert.equal(phase(call({ current:'m1', proposed:'m1' })), 'done', 'in place and unchanged is done');
+
+// A swap needs both halves assigned before the whole thing counts as assigned.
+assert.equal(phase(call({ current:'m1', proposed:'m2', callBy:'m9' })), 'decided',
+  'the release still needs someone');
+assert.equal(phase(call({ current:'m1', proposed:'m2', relBy:'m8', callBy:'m9' })), 'assigned',
+  'both halves assigned');
+
+// The two halves are independent.
+const swap = call({ current:'m1', proposed:'m2' });
+assert.equal(lifecycle.relPending(swap), true, 'a release is pending');
+assert.equal(lifecycle.callPending(swap), true, 'a call is pending');
+const releaseOnly = call({ current:'m1', proposed:null });
+assert.equal(lifecycle.relPending(releaseOnly), true, 'a release on its own is pending');
+assert.equal(lifecycle.callPending(releaseOnly), false, 'with no call to make');
+assert.equal(lifecycle.considering(releaseOnly), false, 'and it is not a shortlist');
+
+// Finishing the release first leaves the call outstanding, which is the point
+// of ticking them separately.
+const afterRelease = call({ current:null, proposed:'m2' });
+assert.equal(lifecycle.relPending(afterRelease), false, 'release done');
+assert.equal(lifecycle.callPending(afterRelease), true, 'call still to come');
+
+// norm() keeps the assignees and drops ones pointing at nobody.
+{
+  const d = clone(base());
+  d.callings[0].proposed = 'm1'; d.callings[0].current = null;
+  d.callings[0].callBy = 'm1'; d.callings[0].relBy = 'ghost';
+  d.extenders = ['m1','m1','ghost'];
+  const out = norm(d);
+  assert.equal(out.callings[0].callBy, 'm1', 'a real assignee survives a reload');
+  assert.equal(out.callings[0].relBy, null, 'an unknown assignee is cleared');
+  assert.equal(out.extenders.join(','), 'm1', 'the roster is deduplicated and checked');
+}
+{
+  // A board written before assignments existed still loads.
+  const out = norm(clone(base()));
+  assert.equal(out.callings[0].callBy, null, 'callBy defaults to nobody');
+  assert.equal(out.callings[0].relBy, null, 'relBy defaults to nobody');
+  assert.equal(out.extenders.length, 0, 'the roster starts empty');
+}
+
 // ------------------------------------------------------ behaviour contracts
 // Narrow checks for defects that have actually bitten, phrased against the
 // parsed script rather than exact wording.
@@ -194,5 +265,16 @@ assert(/function save\(\)\{[\s\S]*?return true;[\s\S]*?return false;[\s\S]*?\n\}
   'save() reports whether it succeeded instead of swallowing the error');
 assert(/if\(msg&&ok\)toast\(msg\)/.test(src),
   'a failed save does not get reported as success');
+
+assert(/function place\([\s\S]{0,260}?addCand\(to,mid\);[\s\S]{0,40}?\n\}/.test(src),
+  'every name dropped on a calling starts as someone being considered');
+assert(!/Swapped \$\{who\}/.test(src),
+  'dropping a name no longer swaps two people');
+assert(/case 'doneRel'/.test(src) && /case 'doneCall'/.test(src),
+  'the release and the call are ticked off separately');
+assert(/c\.since=todayStr\(\)/.test(src),
+  'a newly called person starts their time in calling today');
+assert(/function doneRel\([\s\S]{0,220}?c\.since=''/.test(src),
+  'a release clears the time in calling');
 
 console.log(`Calling Planner rev ${REV}: reliability checks passed`);
