@@ -125,10 +125,15 @@ body.compact .org.wide .slots{column-width:198px}
 .org.wide .band,.org.wide>.slots>.slot,.org.wide .add-c{break-inside:avoid;display:inline-block;width:100%;vertical-align:top}
 .org.wide .band{margin:0 0 7px}
 .org.wide>.slots>.slot{margin-bottom:1px}
-.org-h{display:flex;align-items:center;gap:6px;padding:9px 10px 8px 12px;border-bottom:1px solid var(--line)}
-.org-h h2{font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.05rem;margin:0;flex:1;color:var(--navy)}
+/* Two rows: the name gets the full width, the counts sit under it. Side by side,
+   a long name squeezed every count into a stack of wrapped words. */
+.org-h{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:6px;row-gap:5px;padding:9px 10px 8px 12px;border-bottom:1px solid var(--line)}
+.org-h h2{font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.05rem;line-height:1.25;margin:0;align-self:center;color:var(--navy)}
+.org-acts{display:flex;align-items:center;gap:1px}
+.org-tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
+.org-tags:empty{display:none}
 .org.collapsed .org-h{border-bottom:0}
-.badge{font-size:.72rem;font-weight:600;border-radius:999px;padding:1px 7px}
+.badge{font-size:.72rem;font-weight:600;border-radius:999px;padding:1px 7px;white-space:nowrap;border:1px solid transparent}
 .badge.open{background:var(--rel-soft);color:var(--rel)}
 .badge.ch{background:var(--gold-soft);color:var(--gold)}
 .ibtn{border:0;background:transparent;color:var(--muted);border-radius:6px;padding:2px 5px;font-size:.85rem;line-height:1}
@@ -202,8 +207,9 @@ body.compact .chip{padding:1px 9px;font-size:.84rem}
 .ibtn.ok:hover{color:var(--new);background:var(--new-soft)}
 .ibtn.no:hover{color:var(--rel);background:var(--rel-soft)}
 .ibtn.add:hover{color:var(--new)}
-.slot.is-deciding{background:var(--gold-soft);border-color:var(--gold);border-style:dashed}
-.badge.dec{background:var(--gold-soft);color:var(--gold)}
+.slot.is-considering{background:var(--gold-soft);border-color:var(--gold);border-style:dashed}
+/* Dashed, like a considering slot — "to extend" is the filled one, and they used to look identical. */
+.badge.dec{background:transparent;color:var(--gold);border-color:var(--gold);border-style:dashed}
 .openitem.dec{border-color:var(--gold);background:var(--gold-soft)}
 .openitem .dec-n{color:var(--gold)}
 .memsearch{width:100%;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
@@ -252,6 +258,18 @@ body.blur .nm,body.blur .was s,body.blur .mem .sub{filter:blur(6px)}
 .summary .r{color:var(--rel)}
 .summary .c{color:var(--new)}
 .summary .d{color:var(--gold)}
+.step{display:flex;align-items:center;gap:5px;grid-column:1/-1;padding:1px 0 0 1px;font-size:.73rem}
+.step-k{font-weight:700;color:var(--new);min-width:40px}
+.step.rel .step-k{color:var(--rel)}
+.step-by{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:1px 8px;font-size:.73rem;color:var(--ink);max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.step-by:hover{border-color:var(--navy)}
+.step-by.none{border-style:dashed;color:var(--muted)}
+.step .ibtn{margin-left:auto;padding:1px 4px}
+body.compact .step{font-size:.69rem}
+.slot.is-pending{background:var(--hover)}
+.sumseg{margin:4px 0 10px}
+.sumseg button{font-size:.85rem}
+.s-by{font-size:.74rem;color:var(--muted)}
 .summary li.srow{display:flex;align-items:flex-start;gap:8px;padding:3px 0;border-top:1px solid var(--line)}
 .summary li.srow:first-child{border-top:0}
 .s-lines{flex:1;display:flex;flex-direction:column}
@@ -288,6 +306,8 @@ body.compact .ten{display:none}
         <p id="revFull"></p>
         <p class="revask"><button class="btn" data-act="ask">Request a feature</button></p>
         <ul class="changelog">
+          <li><strong>Rev 20</strong> — organization counts sit under the name instead of crowding it, and "considering" no longer looks like "to extend"</li>
+          <li><strong>Rev 19</strong> — one path for every name: considering, decided, assigned to someone to extend, done</li>
           <li><strong>Rev 18</strong> — backups download as a real file; removing a member clears them from shortlists</li>
           <li><strong>Rev 17</strong> — feature requests open a prefilled GitHub issue</li>
           <li><strong>Rev 16</strong> — a feature request button that writes up a request you can send on</li>
@@ -389,9 +409,16 @@ body.compact .ten{display:none}
         <li><strong>✕</strong> unassigns, <strong>↺</strong> restores the current person, and <strong>Undo</strong> (Ctrl+Z) reverses the last move.</li>
       </ul>
 
-      <h3>Weighing several names</h3>
-      <p>When more than one person could fill a calling, put them all on it and decide later. Drop a second name from this list onto a calling that already has someone and both become candidates; keep dropping to add more. The calling turns amber and reads "Considering 3".</p>
-      <p>Each candidate gets a <strong>✓</strong> to call them, which clears the others in one click, and an <strong>✕</strong> to take just that person off. The <strong>+</strong> on any calling starts the same thing from the member list. Nothing is settled until you click a ✓, so the Summary lists these apart as "Still deciding".</p>
+      <h3>How a calling gets filled</h3>
+      <p>Every name takes the same four steps, whether one person was ever in the running or five.</p>
+      <ul>
+        <li><strong>Considering.</strong> Drag a name onto a calling, or use its <strong>+</strong>. The calling turns amber and reads "Considering 1". Add as many names as you like; each gets a <strong>✕</strong> to take it back off. Nothing is settled yet.</li>
+        <li><strong>Decided.</strong> Click the <strong>✓</strong> beside the name you are going with. The others come off the list.</li>
+        <li><strong>Assigned.</strong> Two lines appear under the calling — <strong>Release</strong> and <strong>Call</strong>, as applicable. Click <strong>Assign</strong> on each to say who extends it. They are separate on purpose: a counselor can handle the release while the bishop extends the call.</li>
+        <li><strong>Done.</strong> Tick the <strong>✓</strong> on a line once it has happened and been recorded in LCR. The release and the call tick off separately, so a release can go ahead while the call waits. When the call is ticked, that person's time in calling starts from that day.</li>
+      </ul>
+      <p>Because every name starts as "considering", dropping someone onto a calling no longer swaps or moves anyone. To take a person out of a calling, use the <strong>✕</strong> beside their name or drag them back to the member list.</p>
+      <p>Whoever you assign is remembered, so after the first round your bishopric shows up as quick picks. Anyone else can be found through the member list.</p>
 
       <h3>Finding people fast</h3>
       <p>The box above the member list searches names only; the one in the top bar searches the board. Click an <strong>Open</strong> position, either on the board or in the Open tab, and it jumps to that calling and drops the cursor into the member search — type a few letters, click the name, done. <strong>Open only</strong> at the top hides every calling that already has someone, which is the quickest way to work down what's left.</p>
@@ -400,9 +427,9 @@ body.compact .ten{display:none}
       <ul>
         <li>Green means a proposed call.</li>
         <li>Red struck-through means someone is being released.</li>
-        <li>Amber with a dashed edge means names are still being weighed.</li>
+        <li>Amber with a dashed edge means names are still being considered.</li>
         <li>A red dashed outline means the position is open.</li>
-        <li>Each organization header counts its open, deciding, and changed callings.</li>
+        <li>Each organization header counts its open, considering, and still-to-extend callings.</li>
       </ul>
 
       <h3>Fitting it on screen</h3>
@@ -411,7 +438,8 @@ body.compact .ten{display:none}
 
       <h3>Finishing a meeting</h3>
       <p><strong>Draft</strong> and <strong>Current</strong> switch between what you're proposing and what's in place today. <strong>Summary</strong> lists every release and call by organization and can copy them as text.</p>
-      <p>Calls rarely all happen at once, so each one is ticked off on its own. Once a call has been extended, sustained, and recorded in LCR, click its <strong>✓</strong> — on the calling itself, or beside it in Summary. That calling becomes current, drops off the list of changes, and a newly called person's time in calling starts from that day. <strong>Mark all as done</strong> in Summary still does the whole list at once, and leaves anything still being decided alone.</p>
+      <p>Summary switches between <strong>By organization</strong> and <strong>By person extending</strong>. Use by-person to hand each member of the bishopric their own list; anything with nobody assigned collects at the top under "Not yet assigned", and anything still being considered sits above that under "Still to decide".</p>
+      <p>Every line has a person button to set or change who extends it, and a <strong>✓</strong> to tick it off. <strong>Mark all as done</strong> still does the whole list at once and leaves anything still being considered alone. <strong>Copy as text</strong> follows whichever grouping you are looking at, so you can paste one person's assignments straight into a message to them.</p>
 
       <h3>Keeping it private</h3>
       <p>Everything stays in this browser on this computer. Nothing is uploaded. <strong>Hide names</strong> (or the H key) blurs every name instantly if someone walks in. <strong>Save backup</strong> writes a file that does contain names, so store it somewhere private, and use <strong>Clear everything</strong> in Import when the laptop is no longer the right place for it.</p>
@@ -440,7 +468,7 @@ body.compact .ten{display:none}
       <p>Click the revision pill in the top left for the history of what changed. The number is also stamped into backup filenames and copied summaries, so you can tell which build someone is running.</p>
     </div>
     <div class="legend">
-      <span class="lg-new">Proposed call</span><span class="lg-rel">Releasing</span><span class="lg-dec">Deciding</span><span class="lg-open">Open</span>
+      <span class="lg-new">Proposed call</span><span class="lg-rel">Releasing</span><span class="lg-dec">Considering</span><span class="lg-open">Open</span>
     </div>
   </aside>
   <section class="board" id="board" aria-label="Callings board"></section>
@@ -452,7 +480,7 @@ body.compact .ten{display:none}
 
 <script>
 (function(){
-const REV='18',REV_DATE='11 Oct 2026';
+const REV='20',REV_DATE='12 Dec 2026';
 const KEY='callingPlanner.v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -467,10 +495,11 @@ const ICO={
   undo:svg('M3.2 7.2A5 5 0 118 13.2M3.2 3.6v3.6h3.6'),
   check:svg('M3.4 8.4l3.2 3.2 6-6.8'),
   plus:svg('M8 3.4v9.2M3.4 8h9.2'),
+  person:svg('M8 8.4a2.7 2.7 0 100-5.4 2.7 2.7 0 000 5.4M3 13.4c.5-2.3 2.5-3.5 5-3.5s4.5 1.2 5 3.5'),
   wide:svg('M1.8 8h12.4M4.4 5.2L1.6 8l2.8 2.8M11.6 5.2L14.4 8l-2.8 2.8'),
   narrow:svg('M8 2.6v10.8M1.8 8h4M11.2 8h3M4.4 5.4L6.8 8l-2.4 2.6M12.6 5.4L10.2 8l2.4 2.6')
 };
-const blank=()=>({orgs:[],callings:[],members:[],hidden:[],groupColors:{}});
+const blank=()=>({orgs:[],callings:[],members:[],hidden:[],groupColors:{},extenders:[]});
 const NG=7;
 
 let REPAIRS=[],loadProblem='',saveOk=true,lastSaveWarn=0;
@@ -558,14 +587,16 @@ function norm(d){
       fixes.push(`${c.title} had both a decision and a shortlist; kept the decision.`);
       cands.length=0;
     }
-    callings.push({id,orgId,group:String(c.group||''),title:String(c.title).trim(),since:String(c.since||''),current,proposed,cands});
+    callings.push({id,orgId,group:String(c.group||''),title:String(c.title).trim(),since:String(c.since||''),current,proposed,cands,relBy:ref(c.relBy),callBy:ref(c.callBy)});
   }
   const hidden=(Array.isArray(d.hidden)?d.hidden:[]).map(String).filter(x=>oids.has(x));
   const gc={};
   const src=(d.groupColors&&typeof d.groupColors==='object')?d.groupColors:{};
   for(const k of Object.keys(src)){const v=Number(src[k]);if(Number.isFinite(v))gc[k]=((v%NG)+NG)%NG}
+  const extenders=(Array.isArray(d.extenders)?d.extenders:[]).map(String)
+    .filter(x=>mids.has(x)).filter((x,i,a)=>a.indexOf(x)===i).slice(0,12);
   REPAIRS=fixes;
-  return{orgs,callings,members,hidden,groupColors:gc};
+  return{orgs,callings,members,hidden,groupColors:gc,extenders};
 }
 
 // Non-destructive review: things worth a human's attention rather than an automatic fix.
@@ -596,7 +627,7 @@ let S=load()||blank();
 let undoStack=[];
 let sel=null;      // {mid, from}
 let drag=null;     // {mid, from}
-const ui={q:'',memq:'',tab:'avail',bench:'none',availOnly:false,view:'draft',changesOnly:false,openOnly:false,compact:false,blur:false,edit:false};
+const ui={q:'',memq:'',sumBy:'org',tab:'avail',bench:'none',availOnly:false,view:'draft',changesOnly:false,openOnly:false,compact:false,blur:false,edit:false};
 let fill=null; // {cid, mode:'place'|'consider'}
 
 let downloads=null;
@@ -606,10 +637,39 @@ const C=id=>S.callings.find(c=>c.id===id);
 const O=id=>S.orgs.find(o=>o.id===id);
 const M=id=>S.members.find(m=>m.id===id);
 const nm=id=>{const m=id&&M(id);return m?m.name:''};
+// Every name added to a calling walks one chain:
+//   considering -> decided -> assigned (who extends it) -> done (sustained and recorded)
+// A change has two halves — a release and a call — assigned and finished separately,
+// because one counselor can handle the release while the bishop extends the call.
 const changed=c=>(c.proposed||null)!==(c.current||null);
 const cands=c=>Array.isArray(c.cands)?c.cands:[];
-const deciding=c=>!c.proposed&&cands(c).length>0;
+const considering=c=>!c.proposed&&cands(c).length>0;
 const isOpen=c=>!c.proposed&&cands(c).length===0;
+const relPending=c=>!!(c.current&&c.current!==c.proposed);
+const callPending=c=>!!(c.proposed&&c.proposed!==c.current);
+const relBy=c=>c.relBy||null;
+const callBy=c=>c.callBy||null;
+const pending=c=>changed(c)&&!considering(c);
+// 'decided' until every pending half has someone to extend it.
+function phase(c){
+  if(considering(c))return 'considering';
+  if(!changed(c))return 'done';
+  if((relPending(c)&&!relBy(c))||(callPending(c)&&!callBy(c)))return 'decided';
+  return 'assigned';
+}
+// Likely people to extend, when no roster has built up yet.
+function bishopricGuess(){
+  const out=[];
+  for(const c of S.callings){
+    if(!c.current)continue;
+    if(/^bishop$|^bishopric (first|second) counselor$|^ward executive secretary$/i.test(c.title)&&out.indexOf(c.current)<0)out.push(c.current);
+  }
+  return out;
+}
+function extenderList(){
+  const roster=(S.extenders||[]).filter(id=>M(id));
+  return roster.length?roster:bishopricGuess();
+}
 function mapBy(field){const m={};for(const c of S.callings){const v=c[field];if(v)(m[v]=m[v]||[]).push(c)}return m}
 
 function commit(fn,msg){undoStack.push(JSON.stringify(S));if(undoStack.length>60)undoStack.shift();fn();const ok=save();render();if(msg&&ok)toast(msg)}
@@ -622,46 +682,47 @@ let tt;function toast(t){const el=$('#toast');el.textContent=t;el.classList.add(
 /* ---------- Moves ---------- */
 function addCand(cid,mid){
   const t=C(cid);if(!t||!mid)return;
+  // A decision already made goes back on the list beside the new name.
   const set=cands(t).length?cands(t).slice():(t.proposed?[t.proposed]:[]);
-  if(set.indexOf(mid)>=0){toast(`${nm(mid)} is already on the list for ${t.title}`);return}
+  if(set.indexOf(mid)>=0){toast(`${nm(mid)} is already being considered for ${t.title}`);return}
   const next=set.concat(mid);
-  commit(()=>{t.cands=next;t.proposed=null},`${nm(mid)} added — ${next.length} being considered for ${t.title}`);
+  commit(()=>{t.cands=next;t.proposed=null;t.callBy=null},
+    next.length===1?`${nm(mid)} is being considered for ${t.title}`
+                   :`${nm(mid)} added — ${next.length} being considered for ${t.title}`);
 }
-function chooseCand(cid,mid){
+function decideCand(cid,mid){
   const c=C(cid);if(!c)return;
-  commit(()=>{c.proposed=mid;c.cands=[]},`${nm(mid)} chosen for ${c.title}`);
+  commit(()=>{c.proposed=mid;c.cands=[]},`${nm(mid)} decided for ${c.title} — assign someone to extend it`);
 }
 function dropCand(cid,mid){
   const c=C(cid);if(!c)return;
   commit(()=>{c.cands=cands(c).filter(x=>x!==mid)},`${nm(mid)} taken off the list for ${c.title}`);
 }
+function setAssign(cid,kind,mid){
+  const c=C(cid);if(!c)return;
+  const k=kind==='rel'?'relBy':'callBy',what=kind==='rel'?'release':'call';
+  commit(()=>{
+    c[k]=mid||null;
+    if(mid)S.extenders=[mid].concat((S.extenders||[]).filter(x=>x!==mid)).slice(0,12);
+  },mid?`${nm(mid)} will extend the ${what} for ${c.title}`:`No one assigned to the ${what} for ${c.title}`);
+}
+function doneRel(cid){
+  const c=C(cid);if(!c||!relPending(c))return;
+  const who=nm(c.current);
+  commit(()=>{c.current=null;c.since='';c.relBy=null},`${who} released from ${c.title}`);
+}
+function doneCall(cid){
+  const c=C(cid);if(!c||!callPending(c))return;
+  const who=nm(c.proposed);
+  commit(()=>{c.current=c.proposed;c.since=todayStr();c.callBy=null;c.relBy=null},`${who} is now ${c.title}`);
+}
 
+// Every name dropped or clicked onto a calling starts as someone being considered.
+// Nothing is decided until a ✓ says so, which is why this no longer swaps or moves.
 function place(mid,from,to){
   if(!mid||from===to)return;
-  const t=C(to);if(!t)return;
-  const prev=t.proposed;
-  const list=cands(t);
-  if(prev===mid&&!from&&!list.length)return;
-  // Already weighing names here, or a second name dropped on a filled calling: consider rather than replace.
-  if(list.length||(!from&&prev&&prev!==mid)){
-    const set=list.length?list.slice():[prev];
-    if(set.indexOf(mid)>=0){toast(`${nm(mid)} is already on the list for ${t.title}`);return}
-    const next=set.concat(mid);
-    commit(()=>{
-      if(from){const f=C(from);if(f&&f.proposed===mid)f.proposed=null}
-      t.cands=next;t.proposed=null;
-    },`${nm(mid)} added — ${next.length} being considered for ${t.title}`);
-    return;
-  }
-  const who=nm(mid);
-  let msg;
-  if(from&&prev&&prev!==mid)msg=`Swapped ${who} and ${nm(prev)}`;
-  else if(prev&&prev!==mid)msg=`${who} placed as ${t.title}. ${nm(prev)} is unassigned from it.`;
-  else msg=`${who} placed as ${t.title}`;
-  commit(()=>{
-    if(from){const f=C(from);if(f)f.proposed=(prev&&prev!==mid)?prev:null}
-    t.proposed=mid;
-  },msg);
+  if(!C(to))return;
+  addCand(to,mid);
 }
 function release(cid){const c=C(cid);if(!c||!c.proposed)return;const who=nm(c.proposed);commit(()=>{c.proposed=null},`${who} unassigned from ${c.title}`)}
 function revert(cid){const c=C(cid);if(!c)return;commit(()=>{c.proposed=c.current},`${c.title} back to current`)}
@@ -743,11 +804,11 @@ function renderOpen(){
   $('#cOpen').textContent=`(${list.length})`;
   if(!list.length){$('#openList').innerHTML='<div class="empty-note">Every calling has someone in the draft.</div>';return}
   const order=S.orgs.map(o=>o.id);
-  list.sort((a,b)=>(deciding(a)?1:0)-(deciding(b)?1:0)||order.indexOf(a.orgId)-order.indexOf(b.orgId));
-  $('#openList').innerHTML='<div class="empty-note">Click one to search the member list for someone to fill it.</div>'+list.map(c=>`<button class="openitem${deciding(c)?' dec':''}" data-act="fillC" data-cid="${c.id}" data-mode="${deciding(c)?'consider':'place'}">
+  list.sort((a,b)=>(considering(a)?1:0)-(considering(b)?1:0)||order.indexOf(a.orgId)-order.indexOf(b.orgId));
+  $('#openList').innerHTML='<div class="empty-note">Click one to search the member list for someone to fill it.</div>'+list.map(c=>`<button class="openitem${considering(c)?' dec':''}" data-act="fillC" data-cid="${c.id}" data-mode="${considering(c)?'consider':'place'}">
     <div><strong>${esc(c.title)}</strong></div>
     <div class="org-n">${esc((O(c.orgId)||{}).name)}${c.group?' · '+esc(c.group):''}</div>
-    ${deciding(c)?`<div class="was dec-n">Considering <span class="nm">${esc(cands(c).map(nm).join(', '))}</span></div>`:''}
+    ${considering(c)?`<div class="was dec-n">Considering <span class="nm">${esc(cands(c).map(nm).join(', '))}</span></div>`:''}
     ${c.current?`<div class="was"><s class="nm">${esc(nm(c.current))}</s> would be released</div>`:''}
   </button>`).join('');
 }
@@ -763,7 +824,7 @@ function slotHTML(c){
   }else if(!cur&&cands(c).length){
     who=`<div class="candlist"><div class="candhead">Considering ${cands(c).length}</div>${cands(c).map(mid=>`<div class="cand">
       <span class="chip cand-chip"><span class="nm">${esc(nm(mid))}</span></span>
-      <button class="ibtn ok" data-act="chooseC" data-cid="${c.id}" data-mid="${mid}" title="Call ${esc(nm(mid))} to this calling" aria-label="Choose ${esc(nm(mid))}">${ICO.check}</button>
+      <button class="ibtn ok" data-act="decideC" data-cid="${c.id}" data-mid="${mid}" title="Decide on ${esc(nm(mid))} for this calling" aria-label="Decide on ${esc(nm(mid))}">${ICO.check}</button>
       <button class="ibtn no" data-act="dropC" data-cid="${c.id}" data-mid="${mid}" title="Take off the list" aria-label="Remove ${esc(nm(mid))} from consideration">${ICO.x}</button>
     </div>`).join('')}</div>`;
   }else{
@@ -772,7 +833,6 @@ function slotHTML(c){
   let acts='';
   if(!cur){
     acts+=`<button class="ibtn add" data-act="fillC" data-cid="${c.id}" data-mode="consider" title="Add someone to consider for this calling" aria-label="Add a name to consider for ${esc(c.title)}">${ICO.plus}</button>`;
-    if(changed(c)&&!deciding(c))acts+=`<button class="ibtn ok" data-act="doneC" data-cid="${c.id}" title="Mark done — extended, sustained and recorded" aria-label="Mark ${esc(c.title)} done">${ICO.check}</button>`;
     if(c.proposed)acts+=`<button class="ibtn" data-act="release" data-cid="${c.id}" title="Unassign" aria-label="Unassign ${esc(c.title)}">${ICO.x}</button>`;
     if(changed(c))acts+=`<button class="ibtn" data-act="revert" data-cid="${c.id}" title="Back to current" aria-label="Back to current">${ICO.undo}</button>`;
   }
@@ -782,11 +842,21 @@ function slotHTML(c){
   const ten=tenureText(c.since);
   const tenTitle=c.since?` title="Sustained ${esc(c.since)}"`:'';
   const held=ten&&c.current&&(cur||c.proposed===c.current)?`<div class="ten"${tenTitle}>${esc(ten)} in calling</div>`:'';
-  const was=(!cur&&c.current&&c.current!==c.proposed)?`<div class="was">${deciding(c)?'Now':'Releasing'} <s class="nm">${esc(nm(c.current))}</s>${ten?`<span class="ten-in"${tenTitle}> · ${esc(ten)}</span>`:''}</div>`:'';
-  return `<div class="slot${cur?' current-view':''}${!cur&&deciding(c)?' is-deciding':''}" data-cid="${c.id}">
+  const was=(!cur&&c.current&&c.current!==c.proposed)?`<div class="was">${considering(c)?'Now':'Releasing'} <s class="nm">${esc(nm(c.current))}</s>${ten?`<span class="ten-in"${tenTitle}> · ${esc(ten)}</span>`:''}</div>`:'';
+  const steps=cur?'':(relPending(c)?stepHTML(c,'rel'):'')+(callPending(c)?stepHTML(c,'call'):'');
+  return `<div class="slot${cur?' current-view':''}${!cur&&considering(c)?' is-considering':''}${!cur&&pending(c)?' is-pending':''}" data-cid="${c.id}">
     <div class="t">${esc(c.title)}</div>
     <div class="acts">${acts}</div>
-    <div class="who">${who}</div>${held}${was}
+    <div class="who">${who}</div>${held}${was}${steps}
+  </div>`;
+}
+// One line per half of a change: who extends it, and a tick when it is done.
+function stepHTML(c,kind){
+  const isRel=kind==='rel',by=isRel?relBy(c):callBy(c);
+  return `<div class="step${isRel?' rel':''}">
+    <span class="step-k">${isRel?'Release':'Call'}</span>
+    <button class="step-by${by?'':' none'}" data-act="assign" data-cid="${c.id}" data-kind="${kind}" title="${by?'Change who extends this':'Choose who extends this'}">${by?esc(nm(by)):'Assign'}</button>
+    <button class="ibtn ok" data-act="${isRel?'doneRel':'doneCall'}" data-cid="${c.id}" title="${isRel?'Released and recorded in LCR':'Extended, sustained and recorded in LCR'}" aria-label="Mark the ${isRel?'release':'call'} for ${esc(c.title)} done">${ICO.check}</button>
   </div>`;
 }
 
@@ -836,16 +906,14 @@ function renderBoard(){
     if(q&&!o.name.toLowerCase().includes(q))cs=cs.filter(c=>c.title.toLowerCase().includes(q)||nm(c.proposed).toLowerCase().includes(q)||nm(c.current).toLowerCase().includes(q)||cands(c).some(m=>nm(m).toLowerCase().includes(q)));
     if(!cs.length&&(q||ui.changesOnly||ui.openOnly)&&!ui.edit)continue;
     shown++;
-    const openN=all.filter(isOpen).length,decN=all.filter(deciding).length,chN=all.filter(changed).length;
+    const openN=all.filter(isOpen).length,decN=all.filter(considering).length,chN=all.filter(pending).length;
     const wide=!o.collapsed&&isWide(o,cs.length);
     const card=`<section class="org${o.collapsed?' collapsed':''}${wide?' wide':''}" data-oid="${o.id}">
       <div class="org-h">
         <h2>${esc(o.name)}</h2>
-        ${!ui.edit&&openN?`<span class="badge open" title="Open positions">${openN} open</span>`:''}
-        ${!ui.edit&&decN?`<span class="badge dec" title="Callings with names under consideration">${decN} deciding</span>`:''}
-        ${!ui.edit&&chN?`<span class="badge ch" title="Changes in draft">${chN} change${chN>1?'s':''}</span>`:''}
-        ${ui.edit?`<button class="ibtn" data-act="renameOrg" data-oid="${o.id}" title="Rename organization" aria-label="Rename ${esc(o.name)}">${ICO.pencil}</button><button class="ibtn" data-act="wideOrg" data-oid="${o.id}" title="${wide?'Make this a single column':'Let this span the board'}" aria-label="${wide?'Narrow':'Widen'} ${esc(o.name)}">${wide?ICO.narrow:ICO.wide}</button><button class="ibtn" data-act="moveOrg" data-dir="-1" data-oid="${o.id}" title="Move earlier" aria-label="Move ${esc(o.name)} earlier">◀</button><button class="ibtn" data-act="moveOrg" data-dir="1" data-oid="${o.id}" title="Move later" aria-label="Move ${esc(o.name)} later">▶</button><button class="ibtn" data-act="delOrg" data-oid="${o.id}" title="Delete organization" aria-label="Delete ${esc(o.name)}">${ICO.trash}</button>`:''}
-        <button class="ibtn" data-act="collapse" data-oid="${o.id}" aria-expanded="${!o.collapsed}" aria-label="${o.collapsed?'Expand':'Collapse'} ${esc(o.name)}">${o.collapsed?'▸':'▾'}</button>
+        <div class="org-acts">${ui.edit?`<button class="ibtn" data-act="renameOrg" data-oid="${o.id}" title="Rename organization" aria-label="Rename ${esc(o.name)}">${ICO.pencil}</button><button class="ibtn" data-act="wideOrg" data-oid="${o.id}" title="${wide?'Make this a single column':'Let this span the board'}" aria-label="${wide?'Narrow':'Widen'} ${esc(o.name)}">${wide?ICO.narrow:ICO.wide}</button><button class="ibtn" data-act="moveOrg" data-dir="-1" data-oid="${o.id}" title="Move earlier" aria-label="Move ${esc(o.name)} earlier">◀</button><button class="ibtn" data-act="moveOrg" data-dir="1" data-oid="${o.id}" title="Move later" aria-label="Move ${esc(o.name)} later">▶</button><button class="ibtn" data-act="delOrg" data-oid="${o.id}" title="Delete organization" aria-label="Delete ${esc(o.name)}">${ICO.trash}</button>`:''}
+        <button class="ibtn" data-act="collapse" data-oid="${o.id}" aria-expanded="${!o.collapsed}" aria-label="${o.collapsed?'Expand':'Collapse'} ${esc(o.name)}">${o.collapsed?'▸':'▾'}</button></div>
+        <div class="org-tags">${ui.edit?'':`${openN?`<span class="badge open" title="Open positions">${openN} open</span>`:''}${decN?`<span class="badge dec" title="Callings with names under consideration">${decN} considering</span>`:''}${chN?`<span class="badge ch" title="Decided, still to be extended and recorded">${chN} to extend</span>`:''}`}</div>
       </div>
       ${o.collapsed?'':`<div class="slots">${slotsHTML(o.id,cs)}${ui.edit?`<button class="add-c" data-act="addC" data-oid="${o.id}">Add a calling</button>`:''}</div>`}
     </section>`;
@@ -866,7 +934,10 @@ function renderSel(){
   if(fill){
     const c=C(fill.cid);
     if(!c){fill=null;bar.classList.remove('on');return}
-    bar.innerHTML=`<span>${fill.mode==='consider'?'Adding someone to consider for':'Filling'} <strong>${esc(c.title)}</strong>. Search above, then click a name.</span>${cancel}`;
+    const lead=fill.mode==='assign'
+      ? `Choosing who extends the ${fill.kind==='rel'?'release':'call'} for`
+      : (fill.mode==='consider'?'Adding someone to consider for':'Adding a name to');
+    bar.innerHTML=`<span>${lead} <strong>${esc(c.title)}</strong>. Search above, then click a name.</span>${cancel}`;
     bar.classList.add('on');return;
   }
   if(!sel){bar.classList.remove('on');return}
@@ -1195,55 +1266,85 @@ async function exportData(){
   openModal(`<h3>Save backup</h3><p>Your browser would not take the file directly, so copy this text into a file instead and keep it somewhere private. To restore it later, save it with a .json ending and open it from Import.</p><textarea id="expTxt" readonly>${esc(data)}</textarea><div class="acts"><button class="btn" data-act="copyExp">Copy</button><button class="btn primary" data-act="modalCancel">Done</button></div>`);
 }
 
-function summaryText(){
-  const groups=[];
-  for(const o of S.orgs){
-    const cs=S.callings.filter(c=>c.orgId===o.id&&(changed(c)||deciding(c)));
-    if(!cs.length)continue;
-    const rows=cs.map(c=>{
-      if(deciding(c))return{cid:c.id,open:false,lines:[{k:'d',t:`Still deciding ${c.title}: ${cands(c).map(nm).join(' / ')}`}]};
-      const lines=[];
-      if(c.current)lines.push({k:'r',t:`Release ${nm(c.current)} as ${c.title}`});
-      if(c.proposed)lines.push({k:'c',t:`Call ${nm(c.proposed)} as ${c.title}`});
-      return{cid:c.id,done:true,lines};
-    });
-    groups.push({o,rows});
+function summaryRows(){
+  const rows=[];
+  for(const o of S.orgs)for(const c of S.callings){
+    if(c.orgId!==o.id)continue;
+    if(considering(c)){rows.push({cid:c.id,org:o,kind:'considering',by:null,
+      text:`Decide ${c.title}: ${cands(c).map(nm).join(' / ')}`});continue}
+    if(relPending(c))rows.push({cid:c.id,org:o,kind:'rel',by:relBy(c),
+      text:`Release ${nm(c.current)} as ${c.title}`});
+    if(callPending(c))rows.push({cid:c.id,org:o,kind:'call',by:callBy(c),
+      text:`Call ${nm(c.proposed)} as ${c.title}`});
   }
-  return groups;
+  return rows;
 }
 function summaryLines(){
+  const rows=summaryRows();
+  if(!rows.length)return 'Nothing outstanding.';
   const out=[];
-  for(const g of summaryText())out.push(g.o.name+'\n'+g.rows.map(r=>r.lines.map(l=>'  '+l.t).join('\n')).join('\n'));
+  if(ui.sumBy==='person'){
+    for(const g of groupRows(rows,'person'))
+      out.push(g.name+'\n'+g.rows.map(r=>'  '+r.text).join('\n'));
+  }else{
+    for(const g of groupRows(rows,'org'))
+      out.push(g.name+'\n'+g.rows.map(r=>'  '+r.text+(r.by?`  [${nm(r.by)}]`:'')).join('\n'));
+  }
   return out.join('\n\n');
 }
+function groupRows(rows,by){
+  const groups=[],index={};
+  const key=r=>by==='person'?(r.kind==='considering'?'__dec':(r.by||'__none')):r.org.id;
+  const label=r=>by==='person'
+    ?(r.kind==='considering'?'Still to decide':(r.by?nm(r.by):'Not yet assigned'))
+    :r.org.name;
+  for(const r of rows){
+    const k=key(r);
+    if(!index[k]){index[k]={name:label(r),rows:[]};groups.push(index[k])}
+    index[k].rows.push(r);
+  }
+  if(by==='person')groups.sort((a,b)=>{
+    const rank=n=>n==='Still to decide'?0:n==='Not yet assigned'?1:2;
+    return rank(a.name)-rank(b.name)||a.name.localeCompare(b.name);
+  });
+  return groups;
+}
 function showSummary(){
-  const g=summaryText();
-  const open=S.callings.filter(isOpen).length,dec=S.callings.filter(deciding).length;
-  if(!g.length){openModal(`<h3>Summary</h3><p>Nothing left to do. Every calling on the board matches what is in place today.</p><p>${open} open position${open===1?'':'s'}.</p><div class="acts"><button class="btn primary" data-act="modalCancel">Close</button></div>`);return}
-  const n=g.reduce((a,x)=>a+x.rows.filter(r=>r.done).length,0);
-  const body=g.map(x=>`<h4>${esc(x.o.name)}</h4><ul>${x.rows.map(r=>`<li class="srow">
-      <span class="s-lines">${r.lines.map(l=>`<span class="${l.k} nm">${esc(l.t)}</span>`).join('')}</span>
-      ${r.done?`<button class="ibtn ok s-done" data-act="doneC" data-cid="${r.cid}" title="Extended and recorded — make this the current calling">${ICO.check}</button>`:'<span class="s-wait" title="Choose someone before this can be marked done">pending</span>'}
+  const rows=summaryRows();
+  const open=S.callings.filter(isOpen).length;
+  if(!rows.length){openModal(`<h3>Summary</h3><p>Nothing outstanding. Every calling on the board matches what is in place today.</p><p>${open} open position${open===1?'':'s'}.</p><div class="acts"><button class="btn primary" data-act="modalCancel">Close</button></div>`);return}
+  const unassigned=rows.filter(r=>r.kind!=='considering'&&!r.by).length;
+  const todo=rows.filter(r=>r.kind!=='considering').length;
+  const body=groupRows(rows,ui.sumBy==='person'?'person':'org').map(g=>`<h4>${esc(g.name)}</h4><ul>${g.rows.map(r=>`<li class="srow">
+      <span class="s-lines"><span class="${r.kind==='considering'?'d':r.kind==='rel'?'r':'c'} nm">${esc(r.text)}</span>${ui.sumBy!=='person'&&r.kind!=='considering'?`<span class="s-by">${r.by?'Extended by '+esc(nm(r.by)):'No one assigned yet'}</span>`:''}${ui.sumBy==='person'&&r.kind!=='considering'?`<span class="s-by">${esc(r.org.name)}</span>`:''}</span>
+      ${r.kind==='considering'
+        ? '<span class="s-wait" title="Decide on someone before this can be assigned">to decide</span>'
+        : `<button class="ibtn" data-act="assign" data-cid="${r.cid}" data-kind="${r.kind}" title="${r.by?'Change who extends this':'Choose who extends this'}">${ICO.person}</button><button class="ibtn ok s-done" data-act="${r.kind==='rel'?'doneRel':'doneCall'}" data-cid="${r.cid}" title="Done — ${r.kind==='rel'?'released':'extended, sustained'} and recorded">${ICO.check}</button>`}
     </li>`).join('')}</ul>`).join('');
   openModal(`<h3>Proposed changes</h3>
-    <p>Tick a calling off once it has been extended, sustained, and recorded in LCR. It then leaves this list and becomes the current calling.</p>
+    <div class="seg sumseg" role="group" aria-label="Group the summary by">
+      <button data-act="sumBy" data-v="org" aria-pressed="${ui.sumBy!=='person'}">By organization</button>
+      <button data-act="sumBy" data-v="person" aria-pressed="${ui.sumBy==='person'}">By person extending</button>
+    </div>
+    <p>Tick each line off once it has happened and been recorded in LCR. Releases and calls are ticked separately, so a release can go ahead while the call waits.</p>
     <div class="summary">${body}</div>
-    <p>${open} position${open===1?'':'s'} still open${dec?`, ${dec} still being decided`:''}.</p>
-    <div class="acts">${n?`<button class="btn" data-act="applyAll" title="Mark every change above as done at once">Mark all ${n} as done</button>`:''}<button class="btn" data-act="copySum">Copy as text</button><button class="btn primary" data-act="modalCancel">Close</button></div>`);
+    <p>${todo} to extend${unassigned?`, ${unassigned} with no one assigned`:''}. ${open} position${open===1?'':'s'} still open.</p>
+    <div class="acts">${todo?`<button class="btn" data-act="applyAll" title="Mark every change above as done at once">Mark all as done</button>`:''}<button class="btn" data-act="copySum">Copy as text</button><button class="btn primary" data-act="modalCancel">Close</button></div>`);
 }
 const MON_ABBR=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const todayStr=()=>{const d=new Date();return `${d.getDate()} ${MON_ABBR[d.getMonth()]} ${d.getFullYear()}`};
 // Completing a change makes the draft real for one calling: the proposal becomes
 // current, and a newly called person's time in calling starts today.
 function completeOne(c){
-  if(!c||deciding(c)||!changed(c))return false;
+  if(!c||considering(c)||!changed(c))return false;
   c.current=c.proposed;
   c.since=c.proposed?todayStr():'';
+  c.relBy=null;c.callBy=null;
   return true;
 }
 function showCheck(){
   const a=audit();
-  const counts=`${S.callings.length} callings · ${S.orgs.length} organizations · ${S.members.length} members · ${S.callings.filter(isOpen).length} open · ${S.callings.filter(deciding).length} deciding`;
+  const counts=`${S.callings.length} callings · ${S.orgs.length} organizations · ${S.members.length} members · ${S.callings.filter(isOpen).length} open · ${S.callings.filter(considering).length} considering`;
   const store=saveOk
     ?`<li class="ok">Saving to this browser is working (${(a.bytes/1024).toFixed(1)} KB stored).</li>`
     :`<li class="bad">This browser is refusing to store the board. Nothing you do here is being kept — save a backup now and keep working from that file.</li>`;
@@ -1337,7 +1438,7 @@ document.addEventListener('click',async e=>{
   if(e.target.classList.contains('availbox'))return;
   if(sel&&!e.target.closest('#modal')&&!e.target.closest('#selbar')){
     const act=a&&a.dataset.act;
-    if(!['release','revert','renameC','moveC','delC','collapse','availAll','availNone','delMember','tab','renameG','colorG','ungroupG','chooseC','dropC','fillC','doneC'].includes(act)){
+    if(!['release','revert','renameC','moveC','delC','collapse','availAll','availNone','delMember','tab','renameG','colorG','ungroupG','decideC','dropC','fillC','assign','doneRel','doneCall','sumBy'].includes(act)){
       const slot=e.target.closest('.slot[data-cid]:not(.current-view), .openitem[data-cid]');
       if(slot){const s=sel;sel=null;place(s.mid,s.from,slot.dataset.cid);render();return}
       if(e.target.closest('#benchZone')&&act!=='pick'){const s=sel;sel=null;if(s.from)release(s.from);else render();return}
@@ -1350,7 +1451,8 @@ document.addEventListener('click',async e=>{
       if(ui.view!=='draft')return;
       if(fill&&!d.from){
         const f=fill;fill=null;
-        if(f.mode==='consider')addCand(f.cid,d.mid);else place(d.mid,null,f.cid);
+        if(f.mode==='assign')setAssign(f.cid,f.kind,d.mid);
+        else addCand(f.cid,d.mid);
         render();break;
       }
       if(sel&&sel.mid===d.mid&&(sel.from||'')===(d.from||''))sel=null;
@@ -1369,8 +1471,31 @@ document.addEventListener('click',async e=>{
       const el=document.querySelector(`.slot[data-cid="${d.cid}"]`);
       if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
       break}
-    case 'chooseC':chooseCand(d.cid,d.mid);break;
+    case 'decideC':decideCand(d.cid,d.mid);break;
     case 'dropC':dropCand(d.cid,d.mid);break;
+    case 'sumBy':ui.sumBy=d.v;showSummary();break;
+    case 'doneRel':{const inModal=!!e.target.closest('#modal');doneRel(d.cid);if(inModal)showSummary();break}
+    case 'doneCall':{const inModal=!!e.target.closest('#modal');doneCall(d.cid);if(inModal)showSummary();break}
+    case 'assign':{
+      const c=C(d.cid);if(!c)break;
+      const kind=d.kind,what=kind==='rel'?'release':'call';
+      const cur=kind==='rel'?relBy(c):callBy(c);
+      const inModal=!!e.target.closest('#modal');
+      const opts=extenderList().filter(id=>id!==cur).map(id=>({value:'m:'+id,label:nm(id)}));
+      opts.push({value:'__search',label:'Search the member list…',alt:true});
+      if(cur)opts.push({value:'__none',label:'No one yet',alt:true});
+      const pick=await askChoice(`Who extends the ${what}?`,
+        `${c.title}${cur?` — currently ${nm(cur)}`:''}. Whoever you pick is remembered for next time.`,opts);
+      if(!pick)break;
+      if(pick==='__search'){
+        sel=null;fill={cid:d.cid,mode:'assign',kind};
+        ui.tab='avail';ui.memq='';closeModal();render();
+        const box=$('#memq');if(box){box.value='';box.focus()}
+        break;
+      }
+      setAssign(d.cid,kind,pick==='__none'?null:pick.slice(2));
+      if(inModal)showSummary();
+      break}
     case 'release':release(d.cid);break;
     case 'revert':revert(d.cid);break;
     case 'goto':{const el=document.querySelector(`.slot[data-cid="${d.cid}"]`);if(!el){const c=C(d.cid);if(c){S.hidden=S.hidden.filter(x=>x!==c.orgId);const o=O(c.orgId);if(o)o.collapsed=false;ui.q='';$('#q').value='';ui.changesOnly=false;save();render()}}const el2=document.querySelector(`.slot[data-cid="${d.cid}"]`);if(el2){el2.scrollIntoView({block:'center',behavior:'smooth'});el2.classList.remove('flash');void el2.offsetWidth;el2.classList.add('flash')}break}
@@ -1412,18 +1537,11 @@ document.addEventListener('click',async e=>{
     case 'modalYes':closeModal(true);break;
     case 'modalPick':closeModal(d.v);break;
     case 'copySum':{copyText(summaryLines()+`\n\nCalling Planner rev ${REV} — drafted ${new Date().toLocaleDateString()}`);break}
-    case 'doneC':{
-      const c=C(d.cid);if(!c||!changed(c)||deciding(c))break;
-      const what=c.proposed?`${nm(c.proposed)} is now ${c.title}`:`${c.title} is now vacant`;
-      const inModal=!!e.target.closest('#modal');
-      commit(()=>{completeOne(c)},what);
-      if(inModal)showSummary();
-      break}
     case 'applyAll':{
-      const n=S.callings.filter(c=>changed(c)&&!deciding(c)).length;
-      const skip=S.callings.filter(deciding).length;
+      const n=S.callings.filter(pending).length;
+      const skip=S.callings.filter(considering).length;
       closeModal();
-      const ok=await askConfirm(`Mark all ${n} change${n===1?'':'s'} as done?`,`Do this once the releases and calls have been extended, sustained, and recorded in LCR. They become the current callings, and newly called people start their time in calling today.${skip?` ${skip} calling${skip===1?'':'s'} still being decided will be left alone.`:''}`,'Mark as done');
+      const ok=await askConfirm(`Mark all ${n} change${n===1?'':'s'} as done?`,`Do this once the releases and calls have been extended, sustained, and recorded in LCR. They become the current callings, and newly called people start their time in calling today.${skip?` ${skip} calling${skip===1?'':'s'} still being considered will be left alone.`:''}`,'Mark as done');
       if(ok)commit(()=>{S.callings.forEach(completeOne)},`${n} change${n===1?'':'s'} marked done`);
       break}
     case 'clearAll':{closeModal();const ok=await askConfirm('Clear everything?','This removes all organizations, callings, and members from this browser. Save a backup first if you might need it.','Clear everything',true);if(ok){commit(()=>{S=blank()},'Cleared');try{localStorage.removeItem(KEY)}catch(e){toast('The board is cleared on screen, but this browser would not erase its stored copy. Clear site data for this page manually.')}}break}

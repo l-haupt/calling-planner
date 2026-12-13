@@ -1,4 +1,4 @@
-# Calling Planner — Rev 18
+# Calling Planner — Rev 20
 
 A private, offline planning board for discussing ward calling changes in a
 bishopric meeting. Current callings go in, people get dragged between roles,
@@ -103,17 +103,26 @@ A backup file contains real member names. Treat it as confidential.
   } ],
   "members":  [ { "id", "name", "avail" } ],
   "hidden":   [ "orgId" ],
-  "groupColors": { "<orgId>::<group>": 0 }   // palette index 0-6
+  "groupColors": { "<orgId>::<group>": 0 },  // palette index 0-6
+  "extenders": [ "memberId" ]                // recent picks for who extends a call
 }
 ```
 
-A calling is in exactly one of three states:
+Every name added to a calling walks one chain, and `phase()` is the single
+place that decides where a calling sits on it:
 
-| State | Condition | Shown as |
+| Phase | Condition | Shown as |
 |---|---|---|
-| Filled | `proposed` set | Name chip, green when it differs from `current` |
-| Deciding | no `proposed`, `cands` non-empty | Amber band, "Considering N" |
+| Considering | `cands` non-empty | Amber dashed band, "Considering N" |
+| Decided | `proposed` differs from `current`, a half still unassigned | Name chip plus a Release and/or Call line reading "Assign" |
+| Assigned | every pending half has `relBy` / `callBy` | The same lines naming who extends it |
+| Done | `proposed` equals `current` | Plain name chip with time in calling |
 | Open | no `proposed`, no `cands` | Red dashed "Open" pill |
+
+A change has two halves. The release (`current` leaving) and the call
+(`proposed` arriving) carry their own assignee and their own tick, so one
+counselor can handle the release while the bishop extends the call. Only the
+Open state is a calling nobody is on.
 
 `org.wide` is an optional explicit override of the automatic column width;
 absent means decide by calling count.
