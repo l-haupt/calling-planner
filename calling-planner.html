@@ -125,10 +125,15 @@ body.compact .org.wide .slots{column-width:198px}
 .org.wide .band,.org.wide>.slots>.slot,.org.wide .add-c{break-inside:avoid;display:inline-block;width:100%;vertical-align:top}
 .org.wide .band{margin:0 0 7px}
 .org.wide>.slots>.slot{margin-bottom:1px}
-.org-h{display:flex;align-items:center;gap:6px;padding:9px 10px 8px 12px;border-bottom:1px solid var(--line)}
-.org-h h2{font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.05rem;margin:0;flex:1;color:var(--navy)}
+/* Two rows: the name gets the full width, the counts sit under it. Side by side,
+   a long name squeezed every count into a stack of wrapped words. */
+.org-h{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:6px;row-gap:5px;padding:9px 10px 8px 12px;border-bottom:1px solid var(--line)}
+.org-h h2{font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.05rem;line-height:1.25;margin:0;align-self:center;color:var(--navy)}
+.org-acts{display:flex;align-items:center;gap:1px}
+.org-tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
+.org-tags:empty{display:none}
 .org.collapsed .org-h{border-bottom:0}
-.badge{font-size:.72rem;font-weight:600;border-radius:999px;padding:1px 7px}
+.badge{font-size:.72rem;font-weight:600;border-radius:999px;padding:1px 7px;white-space:nowrap;border:1px solid transparent}
 .badge.open{background:var(--rel-soft);color:var(--rel)}
 .badge.ch{background:var(--gold-soft);color:var(--gold)}
 .ibtn{border:0;background:transparent;color:var(--muted);border-radius:6px;padding:2px 5px;font-size:.85rem;line-height:1}
@@ -203,7 +208,8 @@ body.compact .chip{padding:1px 9px;font-size:.84rem}
 .ibtn.no:hover{color:var(--rel);background:var(--rel-soft)}
 .ibtn.add:hover{color:var(--new)}
 .slot.is-considering{background:var(--gold-soft);border-color:var(--gold);border-style:dashed}
-.badge.dec{background:var(--gold-soft);color:var(--gold)}
+/* Dashed, like a considering slot — "to extend" is the filled one, and they used to look identical. */
+.badge.dec{background:transparent;color:var(--gold);border-color:var(--gold);border-style:dashed}
 .openitem.dec{border-color:var(--gold);background:var(--gold-soft)}
 .openitem .dec-n{color:var(--gold)}
 .memsearch{width:100%;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
@@ -300,6 +306,7 @@ body.compact .ten{display:none}
         <p id="revFull"></p>
         <p class="revask"><button class="btn" data-act="ask">Request a feature</button></p>
         <ul class="changelog">
+          <li><strong>Rev 20</strong> — organization counts sit under the name instead of crowding it, and "considering" no longer looks like "to extend"</li>
           <li><strong>Rev 19</strong> — one path for every name: considering, decided, assigned to someone to extend, done</li>
           <li><strong>Rev 18</strong> — backups download as a real file; removing a member clears them from shortlists</li>
           <li><strong>Rev 17</strong> — feature requests open a prefilled GitHub issue</li>
@@ -473,7 +480,7 @@ body.compact .ten{display:none}
 
 <script>
 (function(){
-const REV='19',REV_DATE='11 Oct 2026';
+const REV='20',REV_DATE='12 Dec 2026';
 const KEY='callingPlanner.v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -904,11 +911,9 @@ function renderBoard(){
     const card=`<section class="org${o.collapsed?' collapsed':''}${wide?' wide':''}" data-oid="${o.id}">
       <div class="org-h">
         <h2>${esc(o.name)}</h2>
-        ${!ui.edit&&openN?`<span class="badge open" title="Open positions">${openN} open</span>`:''}
-        ${!ui.edit&&decN?`<span class="badge dec" title="Callings with names under consideration">${decN} considering</span>`:''}
-        ${!ui.edit&&chN?`<span class="badge ch" title="Decided, still to be extended and recorded">${chN} to extend</span>`:''}
-        ${ui.edit?`<button class="ibtn" data-act="renameOrg" data-oid="${o.id}" title="Rename organization" aria-label="Rename ${esc(o.name)}">${ICO.pencil}</button><button class="ibtn" data-act="wideOrg" data-oid="${o.id}" title="${wide?'Make this a single column':'Let this span the board'}" aria-label="${wide?'Narrow':'Widen'} ${esc(o.name)}">${wide?ICO.narrow:ICO.wide}</button><button class="ibtn" data-act="moveOrg" data-dir="-1" data-oid="${o.id}" title="Move earlier" aria-label="Move ${esc(o.name)} earlier">◀</button><button class="ibtn" data-act="moveOrg" data-dir="1" data-oid="${o.id}" title="Move later" aria-label="Move ${esc(o.name)} later">▶</button><button class="ibtn" data-act="delOrg" data-oid="${o.id}" title="Delete organization" aria-label="Delete ${esc(o.name)}">${ICO.trash}</button>`:''}
-        <button class="ibtn" data-act="collapse" data-oid="${o.id}" aria-expanded="${!o.collapsed}" aria-label="${o.collapsed?'Expand':'Collapse'} ${esc(o.name)}">${o.collapsed?'▸':'▾'}</button>
+        <div class="org-acts">${ui.edit?`<button class="ibtn" data-act="renameOrg" data-oid="${o.id}" title="Rename organization" aria-label="Rename ${esc(o.name)}">${ICO.pencil}</button><button class="ibtn" data-act="wideOrg" data-oid="${o.id}" title="${wide?'Make this a single column':'Let this span the board'}" aria-label="${wide?'Narrow':'Widen'} ${esc(o.name)}">${wide?ICO.narrow:ICO.wide}</button><button class="ibtn" data-act="moveOrg" data-dir="-1" data-oid="${o.id}" title="Move earlier" aria-label="Move ${esc(o.name)} earlier">◀</button><button class="ibtn" data-act="moveOrg" data-dir="1" data-oid="${o.id}" title="Move later" aria-label="Move ${esc(o.name)} later">▶</button><button class="ibtn" data-act="delOrg" data-oid="${o.id}" title="Delete organization" aria-label="Delete ${esc(o.name)}">${ICO.trash}</button>`:''}
+        <button class="ibtn" data-act="collapse" data-oid="${o.id}" aria-expanded="${!o.collapsed}" aria-label="${o.collapsed?'Expand':'Collapse'} ${esc(o.name)}">${o.collapsed?'▸':'▾'}</button></div>
+        <div class="org-tags">${ui.edit?'':`${openN?`<span class="badge open" title="Open positions">${openN} open</span>`:''}${decN?`<span class="badge dec" title="Callings with names under consideration">${decN} considering</span>`:''}${chN?`<span class="badge ch" title="Decided, still to be extended and recorded">${chN} to extend</span>`:''}`}</div>
       </div>
       ${o.collapsed?'':`<div class="slots">${slotsHTML(o.id,cs)}${ui.edit?`<button class="add-c" data-act="addC" data-oid="${o.id}">Add a calling</button>`:''}</div>`}
     </section>`;
